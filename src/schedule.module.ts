@@ -1,4 +1,4 @@
-import type { DynamicModule } from '@galaxy-stack/orbit-core';
+import type { DynamicModule, Container } from '@galaxy-stack/orbit-core';
 import type { ScheduleModuleOptions } from './interfaces/schedule.interface';
 import { 
   SchedulerRegistry, 
@@ -45,5 +45,27 @@ export class ScheduleModule {
         SchedulerService,
       ],
     };
+  }
+
+  /**
+   * Register every @Scheduler()-decorated provider already instantiated in the
+   * container with the SchedulerService. Call after the app has resolved its
+   * providers (e.g. once `listen()`/lifecycle init ran) or pass the scheduler
+   * to register manually.
+   */
+  static async registerScheduledProviders(
+    container: Container,
+    scheduler?: SchedulerService
+  ): Promise<number> {
+    const instances = await container.getAllInstances();
+    const service = scheduler ?? await container.resolve(SchedulerService);
+    let registered = 0;
+    for (const instance of instances) {
+      if (instance && instance.constructor && Reflect.getMetadata('schedule:scheduler', instance.constructor)) {
+        service.registerScheduler(instance);
+        registered++;
+      }
+    }
+    return registered;
   }
 }

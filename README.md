@@ -10,9 +10,6 @@ Part of the [Orbit framework](https://github.com/galaxy-orbit/packages) — a Ne
 ```bash
 bun add @galaxy-stack/orbit-schedule
 ```
-
-# @galaxy-stack/orbit-schedule
-
 ## Mô tả
 Module lập lịch tác vụ cho Orbit với hỗ trợ cron jobs, intervals và timeouts.
 

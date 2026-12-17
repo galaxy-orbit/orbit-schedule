@@ -110,6 +110,11 @@ export class SchedulerService {
     return this.registry;
   }
 
+  /** Register every instance carrying @Scheduler() metadata. */
+  registerScheduledProviders(instances: any[]): void {
+    for (const instance of instances) this.registerScheduler(instance);
+  }
+
   registerScheduler(instance: any): void {
     const constructor = instance.constructor;
     

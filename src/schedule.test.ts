@@ -1,5 +1,10 @@
 import { describe, test, expect } from 'bun:test';
+import 'reflect-metadata';
+import { Container, Injectable } from '@galaxy-stack/orbit-core';
 import { CronParser } from './cron/cron-parser';
+import { Scheduler } from './decorators/schedule.decorators';
+import { SchedulerService, SchedulerRegistry } from './scheduler/scheduler.service';
+import { ScheduleModule } from './schedule.module';
 import { Cron, Interval, Timeout, SCHEDULE_CRON_METADATA, SCHEDULE_INTERVAL_METADATA, SCHEDULE_TIMEOUT_METADATA } from './decorators/schedule.decorators';
 
 describe('CronParser.parse', () => {
@@ -131,5 +136,56 @@ describe('schedule decorators', () => {
     const jobs = Reflect.getMetadata(SCHEDULE_TIMEOUT_METADATA, Tasks) as any[];
     const job = jobs.find(j => j.methodName === 'timeoutTask');
     expect(job.timeout).toBe(10000);
+  });
+});
+
+
+describe('SchedulerService + ScheduleModule registration', () => {
+  @Scheduler()
+  @Injectable()
+  class Tasks {
+    @Cron('0 0 0 1 1 *', { disabled: true })
+    yearly() {}
+    @Interval(999999, { disabled: true })
+    interval() {}
+    @Timeout(999999, { disabled: true })
+    timeout() {}
+  }
+
+  test('registerScheduler registers only @Scheduler classes and skips disabled jobs', () => {
+    const scheduler = new SchedulerService();
+    scheduler.registerScheduler(new Tasks());
+    expect(scheduler.getRegistry().getCronJobs().size).toBe(0);
+
+    @Scheduler()
+    class Enabled {
+      @Cron('0 0 0 1 1 *', { name: 'new-year' })
+      run() {}
+    }
+    scheduler.registerScheduler(new Enabled());
+    expect(scheduler.getRegistry().getCronJob('new-year')).toBeDefined();
+    scheduler.stopAll();
+  });
+
+  test('ScheduleModule.registerScheduledProviders resolves container instances', async () => {
+    @Scheduler()
+    class Boot {
+      @Cron('0 0 0 1 1 *', { name: 'boot-job' })
+      run() {}
+    }
+    const container = new Container();
+    container.register(Boot);
+    const scheduler = new SchedulerService();
+    const count = await ScheduleModule.registerScheduledProviders(container, scheduler);
+    expect(count).toBe(1);
+    expect(scheduler.getRegistry().getCronJob('boot-job')).toBeDefined();
+    scheduler.stopAll();
+  });
+
+  test('ScheduleModule.forRoot providers expose SchedulerService and SchedulerRegistry', () => {
+    const dm = ScheduleModule.forRoot();
+    expect(dm.global).toBe(true);
+    expect(dm.providers?.length).toBeGreaterThan(3);
+    expect(dm.exports).toContain(SchedulerService);
   });
 });
